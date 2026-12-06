@@ -187,12 +187,6 @@ img { max-width: 100%; }
 
 .metric-figure {
   display: inline-block;
-  transform-origin: 0% 100%;
-  will-change: transform;
-}
-
-.demand-board.is-shifting .board-metric {
-  overflow: hidden;
 }
 
 .tone-copper { background: #8d4526; color: #f7efe6; }
@@ -976,6 +970,5 @@ img { max-width: 100%; }
   .insight-row-loop { display: none; }
   .proof-clients { flex-wrap: wrap; justify-content: center; padding-right: 0; }
   .proof-clients-loop { display: none; }
-  .metric-figure { transform: none; filter: none; text-shadow: none; will-change: auto; }
-  .demand-board.is-shifting .board-metric { box-shadow: none; }
+  .metric-figure { transform: none; filter: none; text-shadow: none; }
 }
