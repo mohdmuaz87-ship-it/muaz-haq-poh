@@ -1,45 +1,13 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
-import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { useMemo } from 'react'
 
-gsap.registerPlugin(ScrollTrigger)
-
-type Stage = {
-  impressions: string
-  clicks: string
-  ctr: string
-  position: string
-  impressionPeak: number
-  clickPeak: number
+const figures = {
+  impressions: '13.3K',
+  clicks: '142',
+  ctr: '1.8%',
+  position: '14',
+  impressionPeak: 620,
+  clickPeak: 14,
 }
-
-const stages: Stage[] = [
-  {
-    impressions: '2.3K',
-    clicks: '10',
-    ctr: '0.4%',
-    position: '44',
-    impressionPeak: 110,
-    clickPeak: 4,
-  },
-  {
-    impressions: '5.7K',
-    clicks: '50',
-    ctr: '0.9%',
-    position: '28',
-    impressionPeak: 260,
-    clickPeak: 8,
-  },
-  {
-    impressions: '13.3K',
-    clicks: '142',
-    ctr: '1.1%',
-    position: '14',
-    impressionPeak: 620,
-    clickPeak: 14,
-  },
-]
 
 const dayLabels = ['1', '5', '9', '13', '17', '21', '25', '28']
 
@@ -64,321 +32,19 @@ function pathFrom(values: number[], width: number, height: number) {
     .join(' ')
 }
 
-function stageFromScrolls(scrolls: number) {
-  if (scrolls >= 4) return 2
-  if (scrolls >= 2) return 1
-  return 0
-}
-
-function prefersReducedMotion() {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
-
-function growScale() {
-  if (window.innerWidth <= 860) return 1.26
-  if (window.innerHeight <= 820) return 1.28
-  return 1.34
-}
-
 export function DemandBoard() {
-  const rootRef = useRef<HTMLElement>(null)
-  const [stageIndex, setStageIndex] = useState(0)
-  const [shownIndex, setShownIndex] = useState(0)
-  const [shifting, setShifting] = useState(false)
-  const [shiftRun, setShiftRun] = useState(0)
-  const shownRef = useRef(0)
-  const animatingRef = useRef(false)
-  const pendingRef = useRef<number | null>(null)
-  const timelineRef = useRef<gsap.core.Timeline | null>(null)
-  const stage = stages[stageIndex]
-  const shown = stages[shownIndex]
-  const impressions = useMemo(() => dailySeries(stage.impressionPeak), [stage.impressionPeak])
-  const clicks = useMemo(() => dailySeries(stage.clickPeak), [stage.clickPeak])
-
-  useEffect(() => {
-    const root = rootRef.current
-    if (!root) return
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const ctx = gsap.context(() => {
-      if (reduce) return
-      gsap.from('.board-metric', {
-        y: 18,
-        opacity: 0,
-        duration: 0.7,
-        stagger: 0.08,
-        ease: 'power3.out',
-      })
-    }, root)
-    return () => ctx.revert()
-  }, [])
-
-  useEffect(() => {
-    const hero = rootRef.current?.closest('.hero')
-    if (!hero) return
-
-    const maxScrolls = 6
-    let scrolls = 0
-    let settledY = window.scrollY
-    let snapping = false
-    let wheelGesture = false
-    let quietTimer = 0
-    let wheelTimer = 0
-    let touchStartY = 0
-
-    const stepSize = () => Math.max(1, Math.round((window.innerHeight * 3) / maxScrolls))
-    const yFor = (count: number) => count * stepSize()
-    const pinEnd = () => yFor(maxScrolls)
-
-    const applyStage = () => {
-      setStageIndex(stageFromScrolls(scrolls))
-    }
-
-    const snapToStage = () => {
-      snapping = true
-      const y = yFor(scrolls)
-      window.scrollTo(0, y)
-      settledY = y
-      applyStage()
-      window.requestAnimationFrame(() => {
-        snapping = false
-      })
-    }
-
-    const commitScroll = (direction: number) => {
-      if (direction > 0) scrolls = Math.min(maxScrolls, scrolls + 1)
-      if (direction < 0) scrolls = Math.max(0, scrolls - 1)
-      snapToStage()
-    }
-
-    const sequenceActive = () => window.scrollY <= pinEnd() + 8
-
-    const releaseWheelGesture = () => {
-      wheelGesture = false
-    }
-
-    const onWheel = (event: WheelEvent) => {
-      if (!sequenceActive()) return
-      if (scrolls >= maxScrolls && event.deltaY > 0 && window.scrollY >= pinEnd() - 2) return
-      if (event.deltaY === 0) return
-      event.preventDefault()
-      if (!wheelGesture) {
-        wheelGesture = true
-        commitScroll(event.deltaY > 0 ? 1 : -1)
-      }
-      window.clearTimeout(wheelTimer)
-      wheelTimer = window.setTimeout(releaseWheelGesture, 180)
-    }
-
-    const onScroll = () => {
-      if (snapping || wheelGesture) return
-      window.clearTimeout(quietTimer)
-      quietTimer = window.setTimeout(() => {
-        if (snapping || wheelGesture) return
-        const y = window.scrollY
-        if (y > pinEnd() + 8) {
-          settledY = y
-          return
-        }
-        const delta = y - settledY
-        if (Math.abs(delta) < 24) {
-          settledY = y
-          return
-        }
-        commitScroll(delta > 0 ? 1 : -1)
-      }, 140)
-    }
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      const down = event.key === 'ArrowDown' || event.key === 'PageDown' || event.key === ' '
-      const up = event.key === 'ArrowUp' || event.key === 'PageUp'
-      if (!down && !up) return
-      if (!sequenceActive()) return
-      if (scrolls >= maxScrolls && down && window.scrollY >= pinEnd() - 2) return
-      const target = event.target
-      if (target instanceof HTMLElement && target.closest('input, textarea, select, button, a')) return
-      event.preventDefault()
-      commitScroll(down ? 1 : -1)
-    }
-
-    const onTouchStart = (event: TouchEvent) => {
-      touchStartY = event.touches[0]?.clientY ?? 0
-    }
-
-    const onTouchMove = (event: TouchEvent) => {
-      if (!sequenceActive()) return
-      if (scrolls >= maxScrolls && window.scrollY >= pinEnd() - 2) return
-      event.preventDefault()
-    }
-
-    const onTouchEnd = (event: TouchEvent) => {
-      if (!sequenceActive()) return
-      const endY = event.changedTouches[0]?.clientY ?? touchStartY
-      const delta = touchStartY - endY
-      if (Math.abs(delta) < 36) return
-      if (scrolls >= maxScrolls && delta > 0 && window.scrollY >= pinEnd() - 2) return
-      commitScroll(delta > 0 ? 1 : -1)
-    }
-
-    const onResize = () => {
-      snapToStage()
-      ScrollTrigger.refresh()
-    }
-
-    const trigger = ScrollTrigger.create({
-      trigger: hero,
-      start: 'top top',
-      end: () => `+=${Math.round(window.innerHeight * 3)}`,
-      pin: true,
-      anticipatePin: 1,
-    })
-
-    applyStage()
-    snapToStage()
-    window.addEventListener('wheel', onWheel, { passive: false })
-    window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('keydown', onKeyDown)
-    window.addEventListener('touchstart', onTouchStart, { passive: true })
-    window.addEventListener('touchmove', onTouchMove, { passive: false })
-    window.addEventListener('touchend', onTouchEnd)
-    window.addEventListener('resize', onResize)
-
-    return () => {
-      window.clearTimeout(quietTimer)
-      window.clearTimeout(wheelTimer)
-      window.removeEventListener('wheel', onWheel)
-      window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('keydown', onKeyDown)
-      window.removeEventListener('touchstart', onTouchStart)
-      window.removeEventListener('touchmove', onTouchMove)
-      window.removeEventListener('touchend', onTouchEnd)
-      window.removeEventListener('resize', onResize)
-      trigger.kill()
-    }
-  }, [])
-
-  useEffect(() => {
-    const root = rootRef.current
-    if (!root) return
-    if (prefersReducedMotion()) return
-    gsap.fromTo(
-      root.querySelectorAll('.board-line'),
-      { opacity: 0.2 },
-      { opacity: 1, duration: 0.5, ease: 'power2.out' },
-    )
-  }, [stageIndex])
-
-  const beginShift = (target: number) => {
-    pendingRef.current = target
-    animatingRef.current = true
-    setShifting(true)
-    setShiftRun((run) => run + 1)
-  }
-
-  useEffect(() => {
-    const finishImmediate = (next: number) => {
-      timelineRef.current?.kill()
-      timelineRef.current = null
-      shownRef.current = next
-      animatingRef.current = false
-      pendingRef.current = null
-      const figures = rootRef.current?.querySelectorAll<HTMLElement>('.metric-figure')
-      if (figures) gsap.set(figures, { clearProps: 'transform,opacity' })
-      setShownIndex(next)
-      setShifting(false)
-    }
-
-    if (prefersReducedMotion()) {
-      if (stageIndex !== shownRef.current || animatingRef.current) finishImmediate(stageIndex)
-      return
-    }
-
-    if (animatingRef.current) {
-      pendingRef.current = stageIndex
-      return
-    }
-
-    if (stageIndex === shownRef.current) return
-    beginShift(stageIndex)
-  }, [stageIndex])
-
-  useLayoutEffect(() => {
-    if (!shifting) return
-    const root = rootRef.current
-    if (!root) return
-
-    const target = pendingRef.current
-    if (target === null || target === shownRef.current) {
-      animatingRef.current = false
-      pendingRef.current = null
-      setShifting(false)
-      return
-    }
-
-    const figures = root.querySelectorAll<HTMLElement>('.metric-figure')
-    const peak = growScale()
-
-    timelineRef.current?.kill()
-    gsap.set(figures, {
-      scale: 1,
-      opacity: 1,
-      y: 0,
-      transformOrigin: '0% 100%',
-    })
-
-    const timeline = gsap.timeline({
-      defaults: { overwrite: 'auto' },
-      onComplete: () => {
-        const queued = pendingRef.current
-        shownRef.current = target
-        animatingRef.current = false
-        pendingRef.current = null
-        timelineRef.current = null
-        gsap.set(figures, { clearProps: 'transform,opacity' })
-        setShifting(false)
-        if (queued !== null && queued !== target) beginShift(queued)
-      },
-    })
-
-    timeline
-      .to(figures, {
-        scale: peak,
-        duration: 0.48,
-        ease: 'power2.out',
-      })
-      .add(() => {
-        shownRef.current = target
-        flushSync(() => {
-          setShownIndex(target)
-        })
-      })
-      .to(figures, { scale: peak, duration: 0.2 })
-      .to(figures, {
-        scale: 1,
-        duration: 0.42,
-        ease: 'power2.inOut',
-      })
-
-    timelineRef.current = timeline
-    return () => {
-      timeline.kill()
-    }
-  }, [shifting, shiftRun])
+  const impressions = useMemo(() => dailySeries(figures.impressionPeak), [])
+  const clicks = useMemo(() => dailySeries(figures.clickPeak), [])
 
   const metrics = [
-    { label: 'Impressions', value: shown.impressions, tone: 'copper' },
-    { label: 'Total clicks', value: shown.clicks, tone: 'moss' },
-    { label: 'Click rate', value: shown.ctr, tone: 'paper' },
-    { label: 'Average position', value: shown.position, tone: 'ink' },
+    { label: 'Impressions', value: figures.impressions, tone: 'copper' },
+    { label: 'Total clicks', value: figures.clicks, tone: 'moss' },
+    { label: 'Click rate', value: figures.ctr, tone: 'paper' },
+    { label: 'Average position', value: figures.position, tone: 'ink' },
   ]
 
   return (
-    <article
-      ref={rootRef}
-      className={`demand-board${shifting ? ' is-shifting' : ''}`}
-      aria-label="Demand Board sample view"
-      data-stage={shownIndex}
-      data-scrolls-needed="2-4-6"
-    >
+    <article className="demand-board" aria-label="Demand Board sample view">
       <header className="board-head">
         <div>
           <p className="eyebrow">Demand Board</p>
@@ -426,9 +92,7 @@ export function DemandBoard() {
           ))}
         </div>
       </div>
-      <p className="board-note">
-        Daily demand across 28 days. Scroll to watch impressions, clicks, and average position move.
-      </p>
+      <p className="board-note">Daily demand across 28 days.</p>
     </article>
   )
 }
