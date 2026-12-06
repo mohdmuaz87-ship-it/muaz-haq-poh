@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
@@ -73,18 +74,24 @@ function prefersReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
+function growScale() {
+  if (window.innerWidth <= 860) return 1.26
+  if (window.innerHeight <= 820) return 1.28
+  return 1.34
+}
+
 export function DemandBoard() {
   const rootRef = useRef<HTMLElement>(null)
   const [stageIndex, setStageIndex] = useState(0)
   const [shownIndex, setShownIndex] = useState(0)
-  const [leavingIndex, setLeavingIndex] = useState<number | null>(null)
+  const [shifting, setShifting] = useState(false)
+  const [shiftRun, setShiftRun] = useState(0)
   const shownRef = useRef(0)
-  const leavingRef = useRef<number | null>(null)
+  const animatingRef = useRef(false)
   const pendingRef = useRef<number | null>(null)
   const timelineRef = useRef<gsap.core.Timeline | null>(null)
   const stage = stages[stageIndex]
   const shown = stages[shownIndex]
-  const leaving = leavingIndex === null ? null : stages[leavingIndex]
   const impressions = useMemo(() => dailySeries(stage.impressionPeak), [stage.impressionPeak])
   const clicks = useMemo(() => dailySeries(stage.clickPeak), [stage.clickPeak])
 
@@ -260,113 +267,109 @@ export function DemandBoard() {
     )
   }, [stageIndex])
 
+  const beginShift = (target: number) => {
+    pendingRef.current = target
+    animatingRef.current = true
+    setShifting(true)
+    setShiftRun((run) => run + 1)
+  }
+
   useEffect(() => {
     const finishImmediate = (next: number) => {
       timelineRef.current?.kill()
       timelineRef.current = null
       shownRef.current = next
-      leavingRef.current = null
+      animatingRef.current = false
       pendingRef.current = null
+      const figures = rootRef.current?.querySelectorAll<HTMLElement>('.metric-figure')
+      if (figures) gsap.set(figures, { clearProps: 'transform,opacity' })
       setShownIndex(next)
-      setLeavingIndex(null)
+      setShifting(false)
     }
 
-    if (stageIndex === shownRef.current && leavingRef.current === null) return
-
     if (prefersReducedMotion()) {
-      finishImmediate(stageIndex)
+      if (stageIndex !== shownRef.current || animatingRef.current) finishImmediate(stageIndex)
       return
     }
 
-    if (leavingRef.current !== null) {
+    if (animatingRef.current) {
       pendingRef.current = stageIndex
       return
     }
 
-    leavingRef.current = shownRef.current
-    pendingRef.current = null
-    setLeavingIndex(shownRef.current)
-    setShownIndex(stageIndex)
+    if (stageIndex === shownRef.current) return
+    beginShift(stageIndex)
   }, [stageIndex])
 
   useLayoutEffect(() => {
-    if (leavingIndex === null) return
+    if (!shifting) return
     const root = rootRef.current
     if (!root) return
 
-    const outs = root.querySelectorAll<HTMLElement>('.metric-figure.is-out')
-    const ins = root.querySelectorAll<HTMLElement>('.metric-figure.is-in')
-    const metrics = root.querySelectorAll<HTMLElement>('.board-metric')
+    const target = pendingRef.current
+    if (target === null || target === shownRef.current) {
+      animatingRef.current = false
+      pendingRef.current = null
+      setShifting(false)
+      return
+    }
+
+    const figures = root.querySelectorAll<HTMLElement>('.metric-figure')
+    const peak = growScale()
 
     timelineRef.current?.kill()
-    gsap.set(outs, {
+    gsap.set(figures, {
       scale: 1,
       opacity: 1,
       y: 0,
-      transformOrigin: '50% 70%',
-    })
-    gsap.set(ins, {
-      scale: 0.42,
-      opacity: 0,
-      y: 8,
-      transformOrigin: '50% 70%',
+      transformOrigin: '0% 100%',
     })
 
     const timeline = gsap.timeline({
       defaults: { overwrite: 'auto' },
       onComplete: () => {
-        const next = pendingRef.current
-        shownRef.current = shownIndex
-        leavingRef.current = null
+        const queued = pendingRef.current
+        shownRef.current = target
+        animatingRef.current = false
         pendingRef.current = null
         timelineRef.current = null
-        gsap.set(ins, { clearProps: 'transform,opacity' })
-        setLeavingIndex(null)
-        if (next !== null && next !== shownIndex) {
-          leavingRef.current = shownIndex
-          setLeavingIndex(shownIndex)
-          setShownIndex(next)
-        }
+        gsap.set(figures, { clearProps: 'transform,opacity' })
+        setShifting(false)
+        if (queued !== null && queued !== target) beginShift(queued)
       },
     })
 
     timeline
-      .to(metrics, { duration: 0.01 })
-      .to(outs, {
-        scale: 0.46,
-        opacity: 0,
-        y: 6,
-        duration: 0.42,
-        ease: 'power2.in',
+      .to(figures, {
+        scale: peak,
+        duration: 0.48,
+        ease: 'power2.out',
       })
-      .fromTo(
-        ins,
-        { scale: 0.42, opacity: 0, y: 8 },
-        {
-          scale: 1,
-          opacity: 1,
-          y: 0,
-          duration: 0.5,
-          ease: 'power3.out',
-        },
-        '-=0.04',
-      )
-      .to(metrics, { duration: 0.12 })
+      .add(() => {
+        shownRef.current = target
+        flushSync(() => {
+          setShownIndex(target)
+        })
+      })
+      .to(figures, { scale: peak, duration: 0.2 })
+      .to(figures, {
+        scale: 1,
+        duration: 0.42,
+        ease: 'power2.inOut',
+      })
 
     timelineRef.current = timeline
     return () => {
       timeline.kill()
     }
-  }, [leavingIndex, shownIndex])
+  }, [shifting, shiftRun])
 
   const metrics = [
-    { label: 'Impressions', value: shown.impressions, from: leaving?.impressions, tone: 'copper' },
-    { label: 'Total clicks', value: shown.clicks, from: leaving?.clicks, tone: 'moss' },
-    { label: 'Click rate', value: shown.ctr, from: leaving?.ctr, tone: 'paper' },
-    { label: 'Average position', value: shown.position, from: leaving?.position, tone: 'ink' },
+    { label: 'Impressions', value: shown.impressions, tone: 'copper' },
+    { label: 'Total clicks', value: shown.clicks, tone: 'moss' },
+    { label: 'Click rate', value: shown.ctr, tone: 'paper' },
+    { label: 'Average position', value: shown.position, tone: 'ink' },
   ]
-
-  const shifting = leavingIndex !== null
 
   return (
     <article
@@ -393,12 +396,7 @@ export function DemandBoard() {
           <div key={metric.label} className={`board-metric tone-${metric.tone}`}>
             <span>{metric.label}</span>
             <div className="metric-slot">
-              {metric.from ? (
-                <strong className="metric-figure is-out" aria-hidden="true">
-                  {metric.from}
-                </strong>
-              ) : null}
-              <strong className="metric-figure is-in">{metric.value}</strong>
+              <strong className="metric-figure">{metric.value}</strong>
             </div>
           </div>
         ))}

@@ -8,15 +8,17 @@ export function ServicesPage() {
       <div className="service-stack">
         {services.map((service) => (
           <article key={service.id} className={`service-card tone-${service.tone}`}>
-            <p className="service-index">{service.index}</p>
-            <h2>{service.name}</h2>
-            <h3>{service.headline}</h3>
-            <p>{service.summary}</p>
-            <ul>
-              {service.looksLike.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
+            <div className="service-copy">
+              <p className="service-index">{service.index}</p>
+              <h2>{service.name}</h2>
+              <h3>{service.headline}</h3>
+              <p>{service.summary}</p>
+              <ul>
+                {service.looksLike.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </div>
           </article>
         ))}
       </div>

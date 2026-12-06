@@ -180,21 +180,26 @@ export function HomePage() {
       </section>
 
       <section className="services" id="services">
+        <div className="services-intro">
+          <h2>Services that I provide</h2>
+        </div>
         {services.map((service) => (
           <article key={service.id} className={`service-panel tone-${service.tone}`}>
-            <p className="service-index">{service.index}</p>
-            <h2>{service.name}</h2>
-            <h3>{service.headline}</h3>
-            <p>{service.summary}</p>
-            <p className="looks-like">What this looks like</p>
-            <ul>
-              {service.looksLike.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-            <Link to="/services" className="panel-link">
-              See the offer
-            </Link>
+            <div className="service-copy">
+              <p className="service-index">{service.index}</p>
+              <h2>{service.name}</h2>
+              <h3>{service.headline}</h3>
+              <p>{service.summary}</p>
+              <p className="looks-like">What this looks like</p>
+              <ul>
+                {service.looksLike.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+              <Link to="/services" className="panel-link">
+                See the offer
+              </Link>
+            </div>
           </article>
         ))}
       </section>
