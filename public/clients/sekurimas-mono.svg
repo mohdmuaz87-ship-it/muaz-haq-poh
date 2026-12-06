@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="130 150 540 540" role="img" aria-label="Sekurimas">
+  <g fill="none" stroke="#0c0d0b" stroke-width="18" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M400 168 L548 228 V356 C548 456 484 528 400 568 C316 528 252 456 252 356 V228 Z"/>
+    <path d="M400 248 V498"/>
+    <path d="M328 328 H472"/>
+  </g>
+  <circle cx="400" cy="328" r="22" fill="#0c0d0b"/>
+  <text x="400" y="668" text-anchor="middle" fill="#0c0d0b" font-family="Arial, Helvetica, sans-serif" font-size="72" font-weight="700" letter-spacing="6">SEKURIMAS</text>
+</svg>

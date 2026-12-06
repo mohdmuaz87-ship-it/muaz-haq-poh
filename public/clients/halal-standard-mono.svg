@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="230 150 340 500" role="img" aria-label="Halal Standard">
+  <g fill="none" stroke="#0c0d0b" stroke-width="16">
+    <circle cx="400" cy="318" r="148"/>
+    <circle cx="400" cy="318" r="112"/>
+  </g>
+  <path d="M400 232 L418 286 L476 286 L430 320 L448 374 L400 340 L352 374 L370 320 L324 286 L382 286 Z" fill="#0c0d0b"/>
+  <text x="400" y="548" text-anchor="middle" fill="#0c0d0b" font-family="Arial, Helvetica, sans-serif" font-size="64" font-weight="700" letter-spacing="4">HALAL</text>
+  <text x="400" y="620" text-anchor="middle" fill="#0c0d0b" font-family="Arial, Helvetica, sans-serif" font-size="36" font-weight="600" letter-spacing="10">STANDARD</text>
+</svg>
